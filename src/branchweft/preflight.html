@@ -75,7 +75,7 @@ function show(row){
   if(!(lane in row.lanes))continue;
   const detail=el('div');detail.dataset.lane=lane;detail.append(el('b',label+' · '+row.lanes[lane]),el('p',row.conflict?'Resolve this conflict before committing.':reason,'muted'));$('details').append(detail)
  }
- $('aside-note').textContent=row&&row.lanes.staged&&row.lanes.unstaged?'This path has two different snapshots. Staging again would change what enters the commit.':'Select a path to inspect its change layers.';
+ $('aside-note').textContent=row&&row.lanes.staged&&row.lanes.unstaged?'This path has two different snapshots. Staging again would change what enters the commit.':row&&row.lanes.staged==='deleted'&&row.lanes.untracked?'The deletion is staged for the next commit, and the replacement file in the working copy is not staged.':'Select a path to inspect its change layers.';
  for(const [p,b] of rendered)b.setAttribute('aria-pressed',String(p===selected))
 }
 function paths(){
