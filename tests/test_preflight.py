@@ -51,7 +51,9 @@ class PreflightTests(unittest.TestCase):
         rows = {f["path"]: f["lanes"] for f in r["files"]}
         self.assertEqual(rows, {"readme.md": {"staged": "modified", "unstaged": "modified"},
                                 "remove.txt": {"staged": "deleted", "untracked": "not in index"}})
-        self.assertNotIn("further work", render_report([r]))
+        html = render_report([r])
+        self.assertNotIn("further work", html)
+        self.assertIn("The deletion is staged for the next commit, and the replacement file in the working copy is not staged.", html)
 
     def test_unborn_and_detached(self):
         self.put("unborn.txt", "new\n")
