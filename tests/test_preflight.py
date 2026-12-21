@@ -82,6 +82,27 @@ class PreflightTests(unittest.TestCase):
         self.assertEqual(r["files"], [{"path": "ahead.txt", "lanes": {"ahead": "added"}}])
         self.assertTrue(any("diverged" in w for w in r["warnings"]))
 
+    def test_incomplete_upstream_history_keeps_local_lanes_visible(self):
+        self.baseline()
+        self.git("checkout", "-q", "--orphan", "unrelated")
+        self.git("rm", "-rfq", ".")
+        self.put("local.txt", "base\n")
+        self.git("add", "local.txt")
+        self.git("commit", "-qm", "unrelated root")
+        self.git("branch", "--set-upstream-to=main")
+        self.put("staged.txt", "staged\n")
+        self.git("add", "staged.txt")
+        self.put("local.txt", "unstaged\n")
+        report = preflight(self.repo)
+        self.assertEqual(report["upstream"], "main")
+        self.assertIn("shared base", report["ahead_note"])
+        self.assertEqual(report["counts"], dict(staged=1, unstaged=1, untracked=0, ahead=0))
+        rows = {f["path"]: f["lanes"] for f in report["files"]}
+        self.assertEqual(rows, {
+            "local.txt": {"unstaged": "modified"},
+            "staged.txt": {"staged": "added"},
+        })
+
     def test_unmerged_does_not_count_as_staged(self):
         self.baseline()
         self.git("checkout", "-qb", "feature")
