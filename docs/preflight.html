@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="color-scheme" content="dark light">
+<title>Branchweft / Preflight</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1019;--surface:#131c2a;--ink:#edf3fe;--muted:#a6b4ca;--line:#304056;--focus:#c1adff;--glow:#44327d;--colors:#d1b3ff}
+:root[data-theme=light]{color-scheme:light;--bg:#edf2fa;--surface:#fff;--ink:#192538;--muted:#435570;--line:#beccdf;--focus:#5536ab;--glow:#d3c5fc}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 85% 0%,var(--glow),transparent 39rem),var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif;min-height:100vh}
+main{width:min(1150px,calc(100% - 36px));margin:auto;padding:25px 0 46px}header,nav,.sheet-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1{font-size:clamp(2rem,5.6vw,4.1rem);font-weight:730;letter-spacing:-.065em;margin:22px 0 3px;line-height:1.04}h2{font-size:1.17rem;margin:0}p{margin:0}.muted,small{color:var(--muted)}.eyebrow,.count small{font-size:.72rem;text-transform:uppercase;letter-spacing:.14em;font-weight:750}
+button,input{font:inherit;color:inherit;background:var(--surface);border:1px solid var(--line);border-radius:9px;min-height:40px;padding:6px 12px}button{cursor:pointer;transition:border-color .15s,background .15s}button:hover{border-color:var(--focus)}button[aria-pressed=true]{border-color:var(--focus);box-shadow:inset 0 -2px var(--focus)}:focus-visible{outline:2px solid var(--focus);outline-offset:3px}button:disabled{opacity:.5;cursor:default}input{width:min(100%,230px)}code,.path{font-family:ui-monospace,monospace;overflow-wrap:anywhere}
+.cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:25px 0 12px}.count{text-align:left;position:relative;padding:13px 15px 11px;min-width:0;overflow:hidden}.count strong{display:block;font-size:1.9rem;line-height:1.2;font-variant-numeric:tabular-nums;margin:5px 0}.count small{display:block}.bar{height:4px;background:var(--color);border-radius:8px;width:var(--fill);min-width:0;margin-top:9px}
+[data-lane=untracked]{--color:#ad80f6}[data-lane=unstaged]{--color:#eaba5f}[data-lane=staged]{--color:#5ccc9c}[data-lane=ahead]{--color:#60b6ef}
+.notice{border-left:3px solid #eaba5f;padding:8px 11px;margin:9px 0;background:var(--surface);overflow-wrap:anywhere}.notice[hidden]{display:none}
+.work{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(0,1fr);align-items:start;gap:12px;margin-top:17px}.sheet{background:var(--surface);border:1px solid var(--line);border-radius:14px;min-width:0;padding:14px;box-shadow:0 10px 27px #0002}.sheet-head{margin-bottom:12px}.tools,.pager,.details{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.pager{justify-content:space-between;margin-top:10px}.details{align-items:stretch;flex-direction:column;margin:12px 0}.details div{border-left:3px solid var(--color);padding:5px 9px}.details b{display:block}.details p{font-size:.87rem}.rows{display:grid;gap:4px}.row{width:100%;text-align:left;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;min-height:38px}.chip{display:inline-block;border-radius:100%;width:9px;height:9px;margin-left:4px;background:var(--color)}aside h2{overflow-wrap:anywhere}.hint{margin-top:10px}.demo{margin-top:14px;justify-content:flex-start}.empty{padding:12px 0}.footer{margin-top:18px}
+@media(max-width:740px){.work{grid-template-columns:1fr}.cards{grid-template-columns:repeat(2,minmax(0,1fr))}.count{padding:10px}.row{min-height:43px}.tools{width:100%}}@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<main>
+<header><p class="eyebrow">◈ &nbsp; Branchweft / Preflight</p><button id="theme" type="button">Switch theme</button></header>
+<h1>Know what you’re committing.</h1>
+<p id="identity" class="muted"></p>
+<nav class="demo" id="datasets" aria-label="Demo repository"></nav>
+<section class="cards" id="cards" aria-label="Filter by change layer"></section>
+<p id="overlap" class="notice" hidden></p>
+<p id="warnings" class="notice" hidden></p>
+<div class="work">
+  <section class="sheet">
+    <div class="sheet-head"><h2>Changed paths</h2><div class="tools"><input id="search" type="search" aria-label="Find a path" placeholder="Find a path…"><button id="all" type="button" aria-pressed="true">All</button><button id="both" type="button" aria-pressed="false">Edited again</button></div></div>
+    <div class="rows" id="rows"></div>
+    <div class="pager"><button id="prev" type="button">Previous</button><small id="page" role="status"></small><button id="next" type="button">Next</button></div>
+  </section>
+  <aside class="sheet" aria-labelledby="evidence"><div class="eyebrow muted">Path evidence</div><h2 class="path" id="evidence"></h2><div class="details" id="details"></div><p class="hint muted" id="aside-note"></p></aside>
+</div>
+<p class="footer muted">An offline snapshot. Ahead compares committed paths from the shared base to HEAD using the local upstream ref, without fetching. No file contents are embedded. An exported report still contains paths and ref names.</p>
+</main>
+<script type="application/json" id="data">{"reports":[{"schema_version":1,"kind":"preflight","repo":"Flask","branch":"3.1.3","upstream":"3.1.1","ahead_note":null,"counts":{"untracked":1,"unstaged":1,"staged":1,"ahead":47},"overlap":1,"conflicts":0,"files":[{"path":"README.md","lanes":{"staged":"modified","unstaged":"modified","ahead":"modified"}},{"path":".github/workflows/lock.yaml","lanes":{"ahead":"modified"}},{"path":".github/workflows/pre-commit.yaml","lanes":{"ahead":"modified"}},{"path":".github/workflows/publish.yaml","lanes":{"ahead":"modified"}},{"path":".github/workflows/tests.yaml","lanes":{"ahead":"modified"}},{"path":".pre-commit-config.yaml","lanes":{"ahead":"modified"}},{"path":"CHANGES.rst","lanes":{"ahead":"modified"}},{"path":"docs/_static/flask-horizontal.png","lanes":{"ahead":"deleted"}},{"path":"docs/_static/flask-icon.svg","lanes":{"ahead":"added"}},{"path":"docs/_static/flask-logo.svg","lanes":{"ahead":"added"}},{"path":"docs/_static/flask-name.svg","lanes":{"ahead":"added"}},{"path":"docs/_static/flask-vertical.png","lanes":{"ahead":"deleted"}},{"path":"docs/_static/shortcut-icon.png","lanes":{"ahead":"deleted"}},{"path":"docs/async-await.rst","lanes":{"ahead":"modified"}},{"path":"docs/conf.py","lanes":{"ahead":"modified"}},{"path":"docs/contributing.rst","lanes":{"ahead":"modified"}},{"path":"docs/deploying/eventlet.rst","lanes":{"ahead":"modified"}},{"path":"docs/deploying/gevent.rst","lanes":{"ahead":"modified"}},{"path":"docs/deploying/gunicorn.rst","lanes":{"ahead":"modified"}},{"path":"docs/deploying/index.rst","lanes":{"ahead":"modified"}},{"path":"docs/deploying/uwsgi.rst","lanes":{"ahead":"modified"}},{"path":"docs/design.rst","lanes":{"ahead":"modified"}},{"path":"docs/gevent.rst","lanes":{"ahead":"added"}},{"path":"docs/index.rst","lanes":{"ahead":"modified"}},{"path":"docs/installation.rst","lanes":{"ahead":"modified"}},{"path":"docs/patterns/javascript.rst","lanes":{"ahead":"modified"}},{"path":"docs/patterns/streaming.rst","lanes":{"ahead":"modified"}},{"path":"docs/patterns/wtforms.rst","lanes":{"ahead":"modified"}},{"path":"docs/quickstart.rst","lanes":{"ahead":"modified"}},{"path":"docs/server.rst","lanes":{"ahead":"modified"}},{"path":"docs/templating.rst","lanes":{"ahead":"modified"}},{"path":"docs/tutorial/factory.rst","lanes":{"ahead":"modified"}},{"path":"docs/web-security.rst","lanes":{"ahead":"modified"}},{"path":"examples/tutorial/flaskr/__init__.py","lanes":{"ahead":"modified"}},{"path":"pyproject.toml","lanes":{"ahead":"modified"}},{"path":"review-notes.example","lanes":{"untracked":"not in index"}},{"path":"src/flask/app.py","lanes":{"ahead":"modified"}},{"path":"src/flask/ctx.py","lanes":{"ahead":"modified"}},{"path":"src/flask/helpers.py","lanes":{"ahead":"modified"}},{"path":"src/flask/sansio/app.py","lanes":{"ahead":"modified"}},{"path":"src/flask/sansio/scaffold.py","lanes":{"ahead":"modified"}},{"path":"src/flask/sessions.py","lanes":{"ahead":"modified"}},{"path":"src/flask/templating.py","lanes":{"ahead":"modified"}},{"path":"src/flask/testing.py","lanes":{"ahead":"modified"}},{"path":"tests/test_basic.py","lanes":{"ahead":"modified"}},{"path":"tests/test_helpers.py","lanes":{"ahead":"modified"}},{"path":"tests/test_testing.py","lanes":{"ahead":"modified"}},{"path":"uv.lock","lanes":{"ahead":"modified"}}],"warnings":[],"demo":true},{"schema_version":1,"kind":"preflight","repo":"Click","branch":"8.3.1","upstream":"8.2.1","ahead_note":null,"counts":{"untracked":1,"unstaged":1,"staged":1,"ahead":88},"overlap":1,"conflicts":0,"files":[{"path":"README.md","lanes":{"staged":"modified","unstaged":"modified","ahead":"modified"}},{"path":".github/workflows/pre-commit.yaml","lanes":{"ahead":"modified"}},{"path":".github/workflows/publish.yaml","lanes":{"ahead":"modified"}},{"path":".github/workflows/tests.yaml","lanes":{"ahead":"modified"}},{"path":".pre-commit-config.yaml","lanes":{"ahead":"modified"}},{"path":".readthedocs.yaml","lanes":{"ahead":"modified"}},{"path":"CHANGES.rst","lanes":{"ahead":"modified"}},{"path":"artwork/logo.svg","lanes":{"ahead":"deleted"}},{"path":"docs/Makefile","lanes":{"ahead":"deleted"}},{"path":"docs/_static/click-icon.png","lanes":{"ahead":"deleted"}},{"path":"docs/_static/click-icon.svg","lanes":{"ahead":"added"}},{"path":"docs/_static/click-logo-sidebar.png","lanes":{"ahead":"deleted"}},{"path":"docs/_static/click-logo.png","lanes":{"ahead":"deleted"}},{"path":"docs/_static/click-logo.svg","lanes":{"ahead":"added"}},{"path":"docs/_static/click-name.svg","lanes":{"ahead":"added"}},{"path":"docs/advanced.md","lanes":{"ahead":"added"}},{"path":"docs/advanced.rst","lanes":{"ahead":"deleted"}},{"path":"docs/api.md","lanes":{"ahead":"added"}},{"path":"docs/api.rst","lanes":{"ahead":"deleted"}},{"path":"docs/command-line-reference.md","lanes":{"ahead":"added"}},{"path":"docs/conf.py","lanes":{"ahead":"modified"}},{"path":"docs/contrib.md","lanes":{"ahead":"added"}},{"path":"docs/contrib.rst","lanes":{"ahead":"deleted"}},{"path":"docs/design-opinions.md","lanes":{"ahead":"added"}},{"path":"docs/documentation.md","lanes":{"ahead":"added"}},{"path":"docs/documentation.rst","lanes":{"ahead":"deleted"}},{"path":"docs/entry-points.rst","lanes":{"ahead":"modified"}},{"path":"docs/exceptions.rst","lanes":{"ahead":"modified"}},{"path":"docs/extending-click.md","lanes":{"ahead":"added"}},{"path":"docs/extending-click.rst","lanes":{"ahead":"deleted"}},{"path":"docs/handling-files.md","lanes":{"ahead":"added"}},{"path":"docs/handling-files.rst","lanes":{"ahead":"deleted"}},{"path":"docs/index.rst","lanes":{"ahead":"modified"}},{"path":"docs/license.md","lanes":{"ahead":"added"}},{"path":"docs/license.rst","lanes":{"ahead":"deleted"}},{"path":"docs/make.bat","lanes":{"ahead":"deleted"}},{"path":"docs/option-decorators.md","lanes":{"ahead":"added"}},{"path":"docs/option-decorators.rst","lanes":{"ahead":"deleted"}},{"path":"docs/options.md","lanes":{"ahead":"modified"}},{"path":"docs/parameter-types.md","lanes":{"ahead":"added"}},{"path":"docs/parameter-types.rst","lanes":{"ahead":"deleted"}},{"path":"docs/parameters.md","lanes":{"ahead":"added"}},{"path":"docs/parameters.rst","lanes":{"ahead":"deleted"}},{"path":"docs/prompts.md","lanes":{"ahead":"added"}},{"path":"docs/prompts.rst","lanes":{"ahead":"deleted"}},{"path":"docs/quickstart.md","lanes":{"ahead":"added"}},{"path":"docs/quickstart.rst","lanes":{"ahead":"deleted"}},{"path":"docs/setuptools.md","lanes":{"ahead":"added"}},{"path":"docs/setuptools.rst","lanes":{"ahead":"deleted"}},{"path":"docs/shell-completion.md","lanes":{"ahead":"added"}},{"path":"docs/shell-completion.rst","lanes":{"ahead":"deleted"}},{"path":"docs/support-multiple-versions.md","lanes":{"ahead":"added"}},{"path":"docs/unicode-support.md","lanes":{"ahead":"added"}},{"path":"docs/unicode-support.rst","lanes":{"ahead":"deleted"}},{"path":"docs/utils.md","lanes":{"ahead":"added"}},{"path":"docs/utils.rst","lanes":{"ahead":"deleted"}},{"path":"docs/virtualenv.md","lanes":{"ahead":"added"}},{"path":"docs/virtualenv.rst","lanes":{"ahead":"deleted"}},{"path":"docs/why.md","lanes":{"ahead":"added"}},{"path":"docs/why.rst","lanes":{"ahead":"deleted"}},{"path":"docs/wincmd.md","lanes":{"ahead":"added"}},{"path":"docs/wincmd.rst","lanes":{"ahead":"deleted"}},{"path":"pyproject.toml","lanes":{"ahead":"modified"}},{"path":"review-notes.example","lanes":{"untracked":"not in index"}},{"path":"src/click/_termui_impl.py","lanes":{"ahead":"modified"}},{"path":"src/click/_utils.py","lanes":{"ahead":"added"}},{"path":"src/click/core.py","lanes":{"ahead":"modified"}},{"path":"src/click/exceptions.py","lanes":{"ahead":"modified"}},{"path":"src/click/formatting.py","lanes":{"ahead":"modified"}},{"path":"src/click/parser.py","lanes":{"ahead":"modified"}},{"path":"src/click/shell_completion.py","lanes":{"ahead":"modified"}},{"path":"src/click/termui.py","lanes":{"ahead":"modified"}},{"path":"src/click/testing.py","lanes":{"ahead":"modified"}},{"path":"src/click/types.py","lanes":{"ahead":"modified"}},{"path":"src/click/utils.py","lanes":{"ahead":"modified"}},{"path":"tests/test_arguments.py","lanes":{"ahead":"modified"}},{"path":"tests/test_basic.py","lanes":{"ahead":"modified"}},{"path":"tests/test_chain.py","lanes":{"ahead":"modified"}},{"path":"tests/test_commands.py","lanes":{"ahead":"modified"}},{"path":"tests/test_context.py","lanes":{"ahead":"modified"}},{"path":"tests/test_defaults.py","lanes":{"ahead":"modified"}},{"path":"tests/test_imports.py","lanes":{"ahead":"modified"}},{"path":"tests/test_options.py","lanes":{"ahead":"modified"}},{"path":"tests/test_shell_completion.py","lanes":{"ahead":"modified"}},{"path":"tests/test_termui.py","lanes":{"ahead":"modified"}},{"path":"tests/test_testing.py","lanes":{"ahead":"modified"}},{"path":"tests/test_types.py","lanes":{"ahead":"modified"}},{"path":"tests/test_utils.py","lanes":{"ahead":"modified"}},{"path":"uv.lock","lanes":{"ahead":"modified"}}],"warnings":[],"demo":true},{"schema_version":1,"kind":"preflight","repo":"Rich","branch":"v14.2.0","upstream":"v14.1.0","ahead_note":null,"counts":{"untracked":1,"unstaged":1,"staged":1,"ahead":10},"overlap":1,"conflicts":0,"files":[{"path":"README.md","lanes":{"staged":"modified","unstaged":"modified"}},{"path":".github/ISSUE_TEMPLATE/feature_request.md","lanes":{"ahead":"modified"}},{"path":".github/workflows/pythonpackage.yml","lanes":{"ahead":"modified"}},{"path":"CHANGELOG.md","lanes":{"ahead":"modified"}},{"path":"README.es.md","lanes":{"ahead":"modified"}},{"path":"poetry.lock","lanes":{"ahead":"modified"}},{"path":"pyproject.toml","lanes":{"ahead":"modified"}},{"path":"review-notes.example","lanes":{"untracked":"not in index"}},{"path":"rich/style.py","lanes":{"ahead":"modified"}},{"path":"tests/test_inspect.py","lanes":{"ahead":"modified"}},{"path":"tests/test_pretty.py","lanes":{"ahead":"modified"}},{"path":"tests/test_text.py","lanes":{"ahead":"modified"}}],"warnings":[],"demo":true}]}</script>
+<script>
+'use strict';
+const reports=JSON.parse(document.getElementById('data').textContent).reports;
+const $=id=>document.getElementById(id);
+const el=(tag,value,cls)=>{const e=document.createElement(tag);if(value!==undefined)e.textContent=value;if(cls)e.className=cls;return e};
+const button=(value,fn)=>{const e=el('button',value);e.type='button';e.onclick=fn;return e};
+const L={untracked:['Untracked','This path is not in the index.'],unstaged:['Unstaged','The working copy differs from the index. Those edits are not staged.'],staged:['Staged','The index differs from HEAD. This is the version queued for commit.'],ahead:['Ahead','This path differs between the shared base and the current commit.']};
+const PAGE=40;
+let chosen=0, filter='all', selected=null, page=0, rendered=[];
+function choose(i){chosen=i;filter='all';selected=null;page=0;$('search').value='';draw()}
+function setFilter(lane){filter=lane;page=0;selected=null;updateButtons();paths()}
+function updateButtons(){for(const node of $('cards').children)node.setAttribute('aria-pressed',String(node.dataset.lane===filter));$('all').setAttribute('aria-pressed',String(filter==='all'));$('both').setAttribute('aria-pressed',String(filter==='both'))}
+function pathLabel(path){return path.replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g,c=>'\\u'+c.charCodeAt(0).toString(16).padStart(4,'0'))}
+function draw(){
+ const r=reports[chosen], max=Math.max(1,...Object.values(r.counts));
+ $('identity').textContent=pathLabel(r.repo+' / '+r.branch)+(r.upstream?' · upstream '+pathLabel(r.upstream):'')+(r.demo?' · pinned history, example worktree edits':'');
+ $('datasets').replaceChildren();
+ if(reports.length>1)for(const [i,rep] of reports.entries()){const b=button(rep.repo,()=>{choose(i);$('datasets').children[i].focus()});b.setAttribute('aria-pressed',String(i===chosen));$('datasets').append(b)}
+ $('cards').replaceChildren();
+ for(const [lane,[label]] of Object.entries(L)){
+  const b=button(undefined,()=>setFilter(lane));b.className='count';b.dataset.lane=lane;
+  const unavailable=lane==='ahead'&&r.ahead_note;
+  const value=el('strong',unavailable?'—':r.counts[lane]);const bar=el('div',undefined,'bar');bar.style.setProperty('--fill',(unavailable?0:100*r.counts[lane]/max)+'%');
+  b.append(el('small',label),value,bar);$('cards').append(b);
+ }
+ const overlap=$('overlap');overlap.hidden=!r.overlap;overlap.textContent=r.overlap+(r.overlap===1?' path':' paths')+' staged and edited again. Only the staged version enters the next commit.';
+ const notes=[r.ahead_note,...r.warnings].filter(Boolean);$('warnings').hidden=!notes.length;$('warnings').textContent=notes.join(' ');
+ updateButtons();paths()
+}
+function show(row){
+ selected=row?.path??null;
+ $('evidence').textContent=row?pathLabel(row.path):'No path selected';
+ $('details').replaceChildren();
+ if(row)for(const lane of ['staged','unstaged','untracked','ahead']){
+  const [label,reason]=L[lane];
+  if(!(lane in row.lanes))continue;
+  const detail=el('div');detail.dataset.lane=lane;detail.append(el('b',label+' · '+row.lanes[lane]),el('p',row.conflict?'Resolve this conflict before committing.':reason,'muted'));$('details').append(detail)
+ }
+ $('aside-note').textContent=row&&row.lanes.staged&&row.lanes.unstaged?'This path has two different snapshots. Staging again would change what enters the commit.':'Select a path to inspect its change layers.';
+ for(const [p,b] of rendered)b.setAttribute('aria-pressed',String(p===selected))
+}
+function paths(){
+ const r=reports[chosen], q=$('search').value.toLowerCase();
+ const hits=r.files.filter(f=>f.path.toLowerCase().includes(q)&&(filter==='all'||(filter==='both'?f.lanes.staged&&f.lanes.unstaged:filter in f.lanes)));
+ const start=page*PAGE, visible=hits.slice(start,start+PAGE);rendered=[];
+ $('rows').replaceChildren();
+ for(const row of visible){
+  const b=button(undefined,()=>show(row));b.className='row';const chips=el('span');
+  for(const lane of Object.keys(L))if(lane in row.lanes){const chip=el('i',undefined,'chip');chip.dataset.lane=lane;chips.append(chip)}
+  chips.setAttribute('aria-hidden','true');const name=pathLabel(row.path);
+  b.setAttribute('aria-label',name+' · '+Object.keys(row.lanes).map(k=>L[k][0]).join(', '));
+  b.append(el('span',name,'path'),chips);$('rows').append(b);rendered.push([row.path,b])
+ }
+ if(!visible.length)$('rows').append(el('p','No paths in this view.','muted empty'));
+ $('prev').disabled=page===0;$('next').disabled=start+PAGE>=hits.length;
+ $('page').textContent=hits.length?(start+1)+'–'+Math.min(start+PAGE,hits.length)+' of '+hits.length+' paths':'0 paths';
+ show(visible.find(row=>row.path===selected)??visible[0])
+}
+$('all').onclick=()=>setFilter('all');$('both').onclick=()=>setFilter('both');$('search').oninput=()=>{page=0;paths()};$('prev').onclick=()=>{page--;paths()};$('next').onclick=()=>{page++;paths()};
+function theme(t){document.documentElement.dataset.theme=t;const b=$('theme');b.textContent=t==='dark'?'Light mode':'Dark mode';b.onclick=()=>{const next=t==='dark'?'light':'dark';try{localStorage.setItem('branchweft-theme',next)}catch{}theme(next)}}
+let t;try{t=localStorage.getItem('branchweft-theme')}catch{}theme(t==='dark'||t==='light'?t:(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'));
+draw();
+</script>
+</html>
+
+<!--BRANCHWEFT_REPORT_V1-->
