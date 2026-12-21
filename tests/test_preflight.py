@@ -55,6 +55,39 @@ class PreflightTests(unittest.TestCase):
         self.assertNotIn("further work", html)
         self.assertIn("The deletion is staged for the next commit, and the replacement file in the working copy is not staged.", html)
 
+    def test_linked_worktree_lanes_stay_in_linked_checkout(self):
+        self.baseline()
+        linked = self.repo.parent / (self.repo.name + "-linked")
+        self.addCleanup(lambda: self.git("worktree", "remove", "--force", str(linked),
+                                         check=False))
+        self.git("worktree", "add", "-q", "-b", "feature", str(linked))
+        (linked / "readme.md").write_text("staged\n", encoding="utf-8")
+        subprocess.run(["git", "-C", str(linked), "add", "readme.md"], check=True)
+        (linked / "readme.md").write_text("further work\n", encoding="utf-8")
+        git_dir = subprocess.run(
+            ["git", "-C", str(linked), "rev-parse", "--git-dir"], check=True,
+            stdout=subprocess.PIPE, text=True).stdout.strip()
+        linked_index = Path(git_dir)
+        if not linked_index.is_absolute():
+            linked_index = (linked / linked_index).resolve()
+        linked_index = linked_index / "index"
+        primary_index = self.repo / ".git/index"
+        before = (primary_index.read_bytes(), linked_index.read_bytes())
+        report = preflight(linked)
+        self.assertEqual((primary_index.read_bytes(), linked_index.read_bytes()), before)
+        self.assertEqual(report["branch"], "feature")
+        self.assertEqual(report["counts"],
+                         dict(staged=1, unstaged=1, untracked=0, ahead=0))
+        self.assertEqual(report["overlap"], 1)
+        self.assertEqual(report["files"],
+                         [{"path": "readme.md",
+                           "lanes": {"staged": "modified", "unstaged": "modified"}}])
+        primary = preflight(self.repo)
+        self.assertEqual(primary["branch"], "main")
+        self.assertEqual(primary["counts"],
+                         dict(staged=0, unstaged=0, untracked=0, ahead=0))
+        self.assertEqual(primary["files"], [])
+
     def test_unborn_and_detached(self):
         self.put("unborn.txt", "new\n")
         self.git("add", ".")
