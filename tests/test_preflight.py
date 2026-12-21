@@ -1,0 +1,119 @@
+import io
+import json
+from contextlib import redirect_stdout
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+
+from branchweft.cli import main, render_report
+from branchweft.engine import AnalysisError
+from branchweft.preflight import _status, preflight
+
+
+class PreflightTests(unittest.TestCase):
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.addCleanup(self.directory.cleanup)
+        self.repo = Path(self.directory.name)
+        self.git("init", "-q", "-b", "main")
+        self.git("config", "user.name", "Test")
+        self.git("config", "user.email", "test@example.invalid")
+
+    def git(self, *args, check=True):
+        return subprocess.run(["git", "-C", str(self.repo), *args], check=check,
+                              stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+
+    def put(self, path, content):
+        (self.repo / path).write_text(content, encoding="utf-8")
+
+    def baseline(self):
+        self.put("readme.md", "before\n")
+        self.put("remove.txt", "old\n")
+        self.put(".gitignore", "*.ignored\n")
+        self.git("add", ".")
+        self.git("commit", "-qm", "base")
+
+    def test_staged_again_and_recreated_path(self):
+        self.baseline()
+        self.put("readme.md", "staged\n")
+        self.git("add", "readme.md")
+        self.put("readme.md", "further work\n")
+        self.git("rm", "-q", "remove.txt")
+        self.put("remove.txt", "new untracked file\n")
+        self.put("x.ignored", "not reported")
+        before = (self.repo / ".git/index").read_bytes()
+        r = preflight(self.repo)
+        self.assertEqual((self.repo / ".git/index").read_bytes(), before)
+        self.assertEqual(r["counts"], dict(staged=2, unstaged=1, untracked=1, ahead=0))
+        self.assertEqual(r["overlap"], 1)
+        self.assertIsNotNone(r["ahead_note"])
+        rows = {f["path"]: f["lanes"] for f in r["files"]}
+        self.assertEqual(rows, {"readme.md": {"staged": "modified", "unstaged": "modified"},
+                                "remove.txt": {"staged": "deleted", "untracked": "not in index"}})
+        self.assertNotIn("further work", render_report([r]))
+
+    def test_unborn_and_detached(self):
+        self.put("unborn.txt", "new\n")
+        self.git("add", ".")
+        self.assertEqual(preflight(self.repo)["counts"]["staged"], 1)
+        self.git("commit", "-qm", "first")
+        self.git("checkout", "-q", "--detach")
+        r = preflight(self.repo)
+        self.assertEqual(r["branch"], "(detached)")
+        self.assertIsNotNone(r["ahead_note"])
+
+    def test_local_upstream_and_divergence(self):
+        self.baseline()
+        base = self.git("rev-parse", "HEAD").stdout.decode().strip()
+        self.git("checkout", "-qb", "feature")
+        self.git("branch", "--set-upstream-to=main")
+        self.put("ahead.txt", "feature\n")
+        self.git("add", ".")
+        self.git("commit", "-qm", "feature")
+        self.git("checkout", "-q", "main")
+        self.put("main.txt", "main\n")
+        self.git("add", ".")
+        self.git("commit", "-qm", "main")
+        self.git("checkout", "-q", "feature")
+        self.assertEqual(self.git("merge-base", "main", "feature").stdout.decode().strip(), base)
+        r = preflight(self.repo)
+        self.assertIsNone(r["ahead_note"])
+        self.assertEqual(r["files"], [{"path": "ahead.txt", "lanes": {"ahead": "added"}}])
+        self.assertTrue(any("diverged" in w for w in r["warnings"]))
+
+    def test_unmerged_does_not_count_as_staged(self):
+        self.baseline()
+        self.git("checkout", "-qb", "feature")
+        self.put("readme.md", "feature\n")
+        self.git("commit", "-qam", "feature")
+        self.git("checkout", "-q", "main")
+        self.put("readme.md", "main\n")
+        self.git("commit", "-qam", "main")
+        self.assertNotEqual(self.git("merge", "feature", check=False).returncode, 0)
+        report = preflight(self.repo)
+        self.assertEqual(report["conflicts"], 1)
+        self.assertEqual(report["counts"]["staged"], 0)
+        self.assertEqual(report["files"][0]["lanes"], {"unstaged": "unmerged"})
+
+    def test_typed_z_path_and_markup_are_data(self):
+        name = b"folder/line\nbreak </script>.txt"
+        rows, _ = _status(b"2 RM N... 100644 100644 100644 a b R100 " + name + b"\0original\0")
+        r = {"kind": "preflight", "files": list(rows.values())}
+        self.assertEqual(r["files"][0]["old_path"], "original")
+        self.assertIn("line\nbreak", r["files"][0]["path"])
+        self.assertIn(r"\u003c/script\u003e", render_report([r]))
+        with self.assertRaises(AnalysisError):
+            _status(b"? incomplete")
+
+    def test_cli_json_does_not_write(self):
+        self.baseline()
+        out = io.StringIO()
+        with redirect_stdout(out):
+            self.assertEqual(main([str(self.repo), "--preflight", "--json"]), 0)
+        self.assertEqual(json.loads(out.getvalue())["kind"], "preflight")
+        self.assertFalse((self.repo / "branchweft-preflight.html").exists())
+        html = self.repo / "report.html"
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(main([str(self.repo), "--preflight", "--html", str(html)]), 0)
+        self.assertIn("Know what you’re committing.", html.read_text(encoding="utf-8"))

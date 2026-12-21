@@ -1,0 +1,58 @@
+{
+  "platform": "Linux x86_64",
+  "python": "3.12.16",
+  "git": "git version 2.56.1",
+  "timings": [
+    {
+      "repo": "Flask",
+      "median_ms": 41,
+      "samples_ms": [
+        48,
+        39,
+        37,
+        42,
+        41
+      ],
+      "counts": {
+        "untracked": 1,
+        "unstaged": 1,
+        "staged": 1,
+        "ahead": 47
+      }
+    },
+    {
+      "repo": "Click",
+      "median_ms": 41,
+      "samples_ms": [
+        46,
+        45,
+        41,
+        36,
+        40
+      ],
+      "counts": {
+        "untracked": 1,
+        "unstaged": 1,
+        "staged": 1,
+        "ahead": 88
+      }
+    },
+    {
+      "repo": "Rich",
+      "median_ms": 84,
+      "samples_ms": [
+        84,
+        84,
+        80,
+        79,
+        86
+      ],
+      "counts": {
+        "untracked": 1,
+        "unstaged": 1,
+        "staged": 1,
+        "ahead": 10
+      }
+    }
+  ]
+}

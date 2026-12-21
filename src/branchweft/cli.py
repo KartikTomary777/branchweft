@@ -14,6 +14,7 @@ from importlib.resources import files
 
 from . import __version__
 from .engine import AnalysisError, analyze
+from .preflight import preflight, terminal as preflight_summary
 
 REPORT_MARK = "<!--BRANCHWEFT_REPORT_V1-->"
 DATA_MARK = "<!--BRANCHWEFT_DATA-->"
@@ -21,7 +22,8 @@ DATA_MARK = "<!--BRANCHWEFT_DATA-->"
 
 def render_report(reports: list[dict]) -> str:
     """Render an offline report without treating Git-controlled strings as markup."""
-    template = files("branchweft").joinpath("report.html").read_text(encoding="utf-8")
+    template_name = "preflight.html" if reports and reports[0].get("kind") == "preflight" else "report.html"
+    template = files("branchweft").joinpath(template_name).read_text(encoding="utf-8")
     if template.count(DATA_MARK) != 1:
         raise ValueError("report template is missing its data slot")
     # The HTML parser can close a script element even when it holds only JSON.
@@ -130,6 +132,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("repo", nargs="?", default=".", help="path to a local Git repository")
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
+    parser.add_argument("--preflight", action="store_true", help="compare untracked, unstaged, staged and ahead paths")
     parser.add_argument("--base", help="explicit Git base ref")
     parser.add_argument("--head", default="HEAD", help="head ref (default: HEAD)")
     parser.add_argument("--max-commits", type=_bounded_int, default=120, metavar="N", help="history window, 1–500")
@@ -137,7 +140,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--top", type=int, default=10, metavar="N", help="terminal file rows, 0 for none")
     parser.add_argument("--html", type=Path, metavar="PATH", help="HTML output (default: branchweft.html)")
     parser.add_argument("--no-html", action="store_true", help="print a summary without writing a report")
-    parser.add_argument("--json", action="store_true", help="emit versioned JSON; no HTML unless --html is supplied")
+    parser.add_argument("--json", action="store_true", help="emit versioned JSON; no HTML unless --html or --open is supplied")
     parser.add_argument("--open", action="store_true", help="open the completed HTML in your default browser")
     parser.add_argument("--force", action="store_true", help="replace an existing non-Branchweft output file")
     parser.add_argument("--color", choices=("auto", "always", "never"), default="auto")
@@ -146,9 +149,12 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--top must not be negative")
     if args.no_html and (args.html or args.open):
         parser.error("--no-html cannot be combined with --html or --open")
-    output = None if args.no_html or (args.json and not (args.html or args.open)) else args.html or Path("branchweft.html")
+    if args.preflight and (args.base or args.head != "HEAD" or args.max_commits != 120):
+        parser.error("--preflight uses the current worktree and cannot take a history range")
+    default_output = Path("branchweft-preflight.html" if args.preflight else "branchweft.html")
+    output = None if args.no_html or (args.json and not (args.html or args.open)) else args.html or default_output
     try:
-        report = analyze(
+        report = preflight(args.repo, timeout=args.timeout) if args.preflight else analyze(
             args.repo, base=args.base, head=args.head, max_commits=args.max_commits, timeout=args.timeout,
         )
         if output is not None:
@@ -163,7 +169,8 @@ def main(argv: list[str] | None = None) -> int:
             args.color == "auto" and sys.stdout.isatty()
             and "NO_COLOR" not in os.environ and os.environ.get("TERM") != "dumb"
         )
-        emit(summary(report, color=color, limit=args.top), sys.stdout)
+        text = preflight_summary(report, color=color, limit=args.top, plain=plain) if args.preflight else summary(report, color=color, limit=args.top)
+        emit(text, sys.stdout)
         if output is not None:
             emit(f"\nReport: {plain(output.resolve())}", sys.stdout)
     if args.open and output is not None:

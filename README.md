@@ -5,11 +5,17 @@
   <a href="#30-second-quickstart"><img alt="Python 3.10 or newer; Git required" src="https://img.shields.io/badge/Python-3.10%2B-4e527d"></a>
   <a href="https://pypi.org/project/branchweft/"><img alt="PyPI release version" src="https://img.shields.io/pypi/v/branchweft?color=6657c5"></a>
   <a href="pyproject.toml"><img alt="Zero Python runtime dependencies" src="https://img.shields.io/badge/Python_runtime_deps-0-1a7970"></a>
-  <p><strong>The diff is only half the story.</strong></p>
-  <a href="https://metraflaxtech-png.github.io/branchweft/"><img src="assets/hero.svg" alt="Flask's interactive commit lane: 47 final paths and 2 paths seen only in history." width="1200"></a>
-  <p><a href="https://metraflaxtech-png.github.io/branchweft/"><strong>Try the Live Interactive Demo</strong></a></p>
+  <p><strong>Know what you’re committing.</strong></p>
+  <a href="https://metraflaxtech-png.github.io/branchweft/preflight.html"><img src="assets/preflight-hero.png" alt="Branchweft Preflight shows Flask’s staged README alongside later, unstaged edits." width="1200"></a>
+  <p><a href="https://metraflaxtech-png.github.io/branchweft/preflight.html"><strong>Try the Live Interactive Demo</strong></a></p>
   <p><code>pip install branchweft</code></p>
 </div>
+
+**Staged a file, then edited it again?** Run `branchweft --preflight`. One screen shows untracked paths, unstaged edits, the staged snapshot, and committed paths ahead of your local upstream. Choose **Edited again** to spot staged files with later edits.
+
+Choose a path to see which snapshots it belongs to. Preflight records path and ref names, never file contents. It does not fetch or change the index. [Explore Flask, Click, and Rich](https://metraflaxtech-png.github.io/branchweft/preflight.html): the committed history is real; the local edits are labeled examples.
+
+## Branch history
 
 A diff tells you where a branch ended. Branchweft also shows how it got there: what was touched repeatedly, which commits touched each path, and which paths disappeared from the final comparison. Run it on a local Git checkout. It prints a colored summary and writes a single HTML report you can open offline.
 
@@ -24,11 +30,14 @@ You need Python 3.10+ and Git. No config, network calls, or Python runtime depen
 ```sh
 pip install branchweft
 cd your-repo
+branchweft --preflight     # terminal + branchweft-preflight.html
 branchweft                 # terminal + branchweft.html
 branchweft --open          # also open the report locally
 ```
 
 Prefer a direct download? Install the [v0.1.0 wheel from GitHub Releases](https://github.com/metraflaxtech-png/branchweft/releases/download/v0.1.0/branchweft-0.1.0-py3-none-any.whl).
+
+Get just the preflight summary with `branchweft --preflight --no-html`, or a structured snapshot with `branchweft --preflight --json`. **Ahead** uses the shared base of HEAD and the local upstream. It is not what a remote currently knows or a dry-run push. Renames are shown by their two paths; dirty files inside submodules are not scanned. If Git hits the deadline or scan cap, the command fails explicitly rather than claiming the worktree is clean.
 
 A reproducible comparison, a JSON export, or a terminal-only view:
 
@@ -82,6 +91,16 @@ jobs:
 ```
 
 ## Real demos, measured locally
+
+| Preflight sample | Untracked | Unstaged | Staged | Ahead paths | Median |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Flask | 1 | 1 | 1 | 47 | 41 ms |
+| Click | 1 | 1 | 1 | 88 | 41 ms |
+| Rich | 1 | 1 | 1 | 10 | 84 ms |
+
+Five warm runs per sample, including analysis and writing HTML, on Linux x86_64 with Python 3.12.16 and Git 2.56.1. Excludes checkout and startup. [Raw timings](docs/preflight-benchmarks.json) · [rebuild the preflight demo](scripts/build_preflight_demo.py).
+
+### Branch history
 
 | Repository / range | Commits | Final paths | History only | Median |
 | --- | ---: | ---: | ---: | ---: |
