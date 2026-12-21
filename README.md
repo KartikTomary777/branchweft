@@ -8,7 +8,7 @@
   <p><strong>Know what you’re committing.</strong></p>
   <a href="https://metraflaxtech-png.github.io/branchweft/preflight.html"><img src="assets/preflight-hero.png" alt="Branchweft Preflight shows Flask’s staged README alongside later, unstaged edits." width="1200"></a>
   <p><a href="https://metraflaxtech-png.github.io/branchweft/preflight.html"><strong>Try the Live Interactive Demo</strong></a></p>
-  <p><code>pip install branchweft</code></p>
+  <p><code>pip install 'branchweft>=0.2.0'</code></p>
 </div>
 
 **Staged a file, then edited it again?** Run `branchweft --preflight`. One screen shows untracked paths, unstaged edits, the staged snapshot, and committed paths ahead of your local upstream. Choose **Edited again** to spot staged files with later edits.
@@ -28,14 +28,14 @@ A diff tells you where a branch ended. Branchweft also shows how it got there: w
 You need Python 3.10+ and Git. No config, network calls, or Python runtime dependencies.
 
 ```sh
-pip install branchweft
+pip install 'branchweft>=0.2.0'
 cd your-repo
 branchweft --preflight     # terminal + branchweft-preflight.html
 branchweft                 # terminal + branchweft.html
 branchweft --open          # also open the report locally
 ```
 
-Prefer a direct download? Install the [v0.1.0 wheel from GitHub Releases](https://github.com/metraflaxtech-png/branchweft/releases/download/v0.1.0/branchweft-0.1.0-py3-none-any.whl).
+Prefer a direct download? Install the [v0.2.0 wheel from GitHub Releases](https://github.com/metraflaxtech-png/branchweft/releases/download/v0.2.0/branchweft-0.2.0-py3-none-any.whl).
 
 Get just the preflight summary with `branchweft --preflight --no-html`, or a structured snapshot with `branchweft --preflight --json`. **Ahead** uses the shared base of HEAD and the local upstream. It is not what a remote currently knows or a dry-run push. Renames are shown by their two paths; dirty files inside submodules are not scanned. If Git hits the deadline or scan cap, the command fails explicitly rather than claiming the worktree is clean.
 
