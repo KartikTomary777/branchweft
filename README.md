@@ -37,7 +37,7 @@ branchweft --open          # also open the report locally
 
 Prefer a direct download? Install the [v0.2.0 wheel from GitHub Releases](https://github.com/metraflaxtech-png/branchweft/releases/download/v0.2.0/branchweft-0.2.0-py3-none-any.whl).
 
-Get just the preflight summary with `branchweft --preflight --no-html`, or a structured snapshot with `branchweft --preflight --json`. **Ahead** uses the shared base of HEAD and the local upstream. It is not what a remote currently knows or a dry-run push. Renames are shown by their two paths; dirty files inside submodules are not scanned. If Git hits the deadline or scan cap, the command fails explicitly rather than claiming the worktree is clean.
+Get just the preflight summary with `branchweft --preflight --no-html`, or a structured snapshot with `branchweft --preflight --json` (see the [Preflight JSON format](docs/preflight-json.md)). **Ahead** uses the shared base of HEAD and the local upstream. It is not what a remote currently knows or a dry-run push. Renames are shown by their two paths; dirty files inside submodules are not scanned. If Git hits the deadline or scan cap, the command fails explicitly rather than claiming the worktree is clean.
 
 A reproducible comparison, a JSON export, or a terminal-only view:
 
