@@ -15,6 +15,16 @@
 
 Choose a path to see which snapshots it belongs to. Preflight records path and ref names, never file contents. It does not fetch or change the index. [Explore Flask, Click, and Rich](https://metraflaxtech-png.github.io/branchweft/preflight.html): the committed history is real; the local edits are labeled examples.
 
+
+In a scratch checkout of [repoweight](https://github.com/metraflaxtech-png/repoweight/tree/a257122c046c5c1377d17139a3e2d9089c11c772), I staged `README.md`, edited it again, then ran Preflight. The two local edits were deliberate; the 14 ahead paths came from comparing the committed tree with the local ref set to [v0.2.0](https://github.com/metraflaxtech-png/repoweight/tree/v0.2.0).
+
+```text
+1 untracked  1 unstaged  1 staged  14 ahead
+  README.md  [unstaged · staged · ahead]
+```
+
+Commit now and the staged README goes in. The later edit stays out.
+
 ## Branch history
 
 A diff tells you where a branch ended. Branchweft also shows how it got there: what was touched repeatedly, which commits touched each path, and which paths disappeared from the final comparison. Run it on a local Git checkout. It prints a colored summary and writes a single HTML report you can open offline.
