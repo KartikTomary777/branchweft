@@ -25,3 +25,4 @@ jobs:
       - run: branchweft --version
       - run: branchweft --html sample-report.html --top 3
       - run: branchweft --preflight --html sample-preflight.html --top 3
+      - run: branchweft --reviewed HEAD~1 --base HEAD~2 --with-patch --html sample-review.html --top 3

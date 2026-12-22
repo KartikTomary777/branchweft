@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Branchweft / Review Delta</title>
+<style>
+:root{color-scheme:dark;--bg:#0c111c;--surface:#151e2e;--raised:#1b283c;--ink:#eef3ff;--muted:#a3b4cc;--line:#31425b;--focus:#c2afff;--glow:#342761;--new:#59d9ac;--revised:#f1c06f;--dropped:#c8a2ff;--unchanged:#8ca2c0;--changed:#70bbef;--plus:#9ae6b4;--minus:#fda8b3;--plus-bg:#173527;--minus-bg:#3c2636}
+:root[data-theme=light]{color-scheme:light;--bg:#f1f4fa;--surface:#fff;--raised:#f5f7fc;--ink:#182637;--muted:#485c77;--line:#c2cfe0;--focus:#6647bd;--glow:#ddd4ff;--new:#147758;--revised:#986b17;--dropped:#7742bd;--unchanged:#687c99;--changed:#1f71aa;--plus:#156e43;--minus:#a42c48;--plus-bg:#e0f5e9;--minus-bg:#fce7ec}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 82% 0,var(--glow),transparent 40rem),var(--bg);min-height:100vh;color:var(--ink);font:15px/1.5 system-ui,sans-serif}main{width:min(1200px,calc(100% - 36px));margin:auto;padding:24px 0 50px}header,.bar-head,.controls,.pager,nav{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+h1{font-size:clamp(2rem,5.4vw,4.3rem);line-height:1.05;letter-spacing:-.06em;margin:22px 0 8px}h2{margin:0;font-size:1.1rem}p{margin:0}small,.muted{color:var(--muted)}.eyebrow{font-size:.72rem;text-transform:uppercase;letter-spacing:.16em;font-weight:800;color:var(--muted)}code,.path,pre,.patch{font-family:ui-monospace,monospace}.path{overflow-wrap:anywhere}button,input{font:inherit;color:inherit;background:var(--surface);border:1px solid var(--line);border-radius:9px;min-height:42px;padding:6px 12px}button{cursor:pointer;transition:border-color .16s}button:hover{border-color:var(--focus)}button[aria-pressed=true]{border-color:var(--focus);box-shadow:inset 0 -2px var(--focus)}:focus-visible{outline:2px solid var(--focus);outline-offset:3px}button:disabled{opacity:.5;cursor:default}input{width:min(100%,230px)}nav{justify-content:flex-start;margin-top:16px}
+.hero{margin:22px 0 13px;padding:20px;border:1px solid var(--line);background:var(--surface);border-radius:15px}.big{font-size:clamp(2.5rem,6vw,4.5rem);line-height:1;letter-spacing:-.07em;font-weight:760}.big span{font-size:1.02rem;letter-spacing:0;color:var(--muted);font-weight:550}.metric{margin-top:12px;display:flex;gap:10px;flex-wrap:wrap}.badge{padding:4px 8px;border-radius:6px;background:var(--raised);font-variant-numeric:tabular-nums}.stack{display:flex;height:13px;border-radius:9px;overflow:hidden;margin:16px 0 0;background:var(--raised);gap:2px}.stack div{background:var(--tone);min-width:0}.cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:12px 0}.card{text-align:left;padding:14px;display:flex;flex-direction:column;align-items:flex-start;border-top:3px solid var(--tone);min-width:0}.card strong{font-size:1.7rem;line-height:1.2;font-variant-numeric:tabular-nums}.card span{font-size:.86rem;color:var(--muted);overflow-wrap:anywhere}
+[data-group=new]{--tone:var(--new)}[data-group=revised]{--tone:var(--revised)}[data-group=dropped]{--tone:var(--dropped)}[data-group=unchanged]{--tone:var(--unchanged)}[data-group=changed]{--tone:var(--changed)}
+.work{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:12px;margin-top:16px;align-items:start}.panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:15px;min-width:0;box-shadow:0 10px 25px #0002}.controls{justify-content:flex-start;margin:10px 0}.rows{display:grid;gap:4px}.row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;text-align:left;gap:10px;padding:10px}.row .group{font-size:.75rem;color:var(--tone)}.row .counts{font-size:.78rem;color:var(--muted);font-variant-numeric:tabular-nums;text-align:right}.pager{margin-top:10px}.detail{background:var(--raised);border-radius:8px;padding:9px;margin:7px 0}.detail strong{display:block}.refs{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:12px}.refs code{overflow-wrap:anywhere}.notice{border-left:3px solid var(--revised);background:var(--surface);padding:9px 12px;margin-top:9px;overflow-wrap:anywhere}.notice[hidden]{display:none}.patch{max-height:430px;overflow:auto;border:1px solid var(--line);border-radius:8px;font-size:.75rem;margin:10px 0;white-space:pre;tab-size:4}.patch div{padding:0 8px;min-height:1.5em;min-width:max-content}.patch .plus{color:var(--plus);background:var(--plus-bg)}.patch .minus{color:var(--minus);background:var(--minus-bg)}.patch .hunk{color:var(--focus)}.patch-note{font-size:.82rem}.foot{margin-top:20px;max-width:80ch}
+@media(max-width:760px){main{width:calc(100% - 22px)}.cards{grid-template-columns:repeat(2,minmax(0,1fr))}.work{grid-template-columns:1fr}.hero{padding:14px}.card{padding:10px}}@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<main>
+<header><div class="eyebrow">◈ &nbsp; Branchweft / Review Delta</div><button id="theme" type="button">Switch theme</button></header>
+<h1>Review only what changed.</h1>
+<p class="muted">Two exact Git snapshots. One focused second pass.</p>
+<nav id="datasets" aria-label="Demo repository"></nav>
+<section class="hero" aria-label="Review summary">
+  <div class="bar-head"><div class="big" id="changed"></div><div class="metric" id="metrics"></div></div>
+  <div id="refs" class="refs muted"></div>
+  <div id="stack" class="stack" aria-hidden="true"></div>
+  <p id="context" class="muted" style="margin-top:10px"></p>
+</section>
+<section class="cards" id="cards" aria-label="Filter paths by review group"></section>
+<p id="warnings" class="notice" hidden></p>
+<div class="work">
+ <section class="panel"><h2>Path queue</h2><div class="controls"><input id="search" type="search" aria-label="Find a path" placeholder="Find a path…"><button id="all" type="button" aria-pressed="true">All paths</button><button id="changed-only" type="button" aria-pressed="false">Changed only</button></div><div class="rows" id="rows"></div><div class="pager"><button id="prev" type="button">Previous</button><small id="page" role="status"></small><button id="next" type="button">Next</button></div></section>
+ <aside class="panel" aria-labelledby="evidence"><p class="eyebrow">Path evidence</p><h2 id="evidence" class="path">Select a path</h2><p id="explain" class="muted" style="margin:7px 0"></p><div id="details"></div><h2 id="patch-heading" style="margin-top:12px">Patch since review</h2><p id="patch-note" class="muted patch-note"></p><div id="patch" class="patch" tabindex="0" aria-label="Patch preview" hidden></div></aside>
+</div>
+<p class="foot muted">Review Delta compares committed trees, never your index or working copy. The same fixed base defines both review rounds; moves appear as removed and added paths. An unchanged path is the same snapshot, not proof that it needs no further review. Optional patch previews include source text; check before sharing reports.</p>
+<details id="notice" class="foot muted" hidden><summary>Public demo source and license notices</summary><p id="source" class="path"></p><pre id="license" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre></details>
+</main>
+<script type="application/json" id="data"><!--BRANCHWEFT_DATA--></script>
+<script>
+'use strict';
+const reports=JSON.parse(document.getElementById('data').textContent).reports;
+const $=id=>document.getElementById(id);
+const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e};
+const btn=(text,action)=>{const e=el('button',text);e.type='button';e.addEventListener('click',action);return e};
+const clean=s=>String(s).replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g,c=>'\\u'+c.charCodeAt(0).toString(16).padStart(4,'0'));
+const groups={
+ new:['New to review','Not in the earlier base-to-reviewed diff; now differs from the fixed base.'],
+ revised:['Re-review','Present in both base-to-head diffs, but its committed state changed since review.'],
+ dropped:['No longer in diff','Was in the reviewed difference; its current committed state matches the fixed base.'],
+ unchanged:['Same as reviewed','Still differs from the fixed base, but is identical to its reviewed committed state.'],
+ changed:['Changed since review','Committed state differs between the reviewed and current snapshots.']
+};
+let chosen=0,filter='all',page=0,selected=null,rendered=[];
+const cap=40;
+const stats=x=>!x?'No difference':(x.added===null||x.deleted===null)?x.status+' · binary or unavailable':x.status+' · +'+x.added+' / −'+x.deleted;
+function selectDataset(i){chosen=i;filter='all';selected=null;page=0;$('search').value='';draw()}
+function chooseFilter(value){filter=value;page=0;selected=null;buttons();paths()}
+function buttons(){for(const b of $('cards').children)b.setAttribute('aria-pressed',String(b.dataset.group===filter));$('all').setAttribute('aria-pressed',String(filter==='all'));$('changed-only').setAttribute('aria-pressed',String(filter==='changed-only'))}
+function ref(label,ref){const d=el('span');const code=el('code',ref.label===ref.sha?ref.sha.slice(0,12):clean(ref.label)+' · '+ref.sha.slice(0,12));code.title=ref.sha;d.append(el('b',label+' '),code);return d}
+function draw(){
+ const r=reports[chosen];
+ $('datasets').replaceChildren();
+ if(reports.length>1)reports.forEach((rep,i)=>{const b=btn(rep.repo,()=>{selectDataset(i);$('datasets').children[i].focus()});b.setAttribute('aria-pressed',String(i===chosen));$('datasets').append(b)});
+ $('changed').replaceChildren(document.createTextNode(String(r.summary.changed)+' '),el('span','paths changed since review'));
+ $('metrics').replaceChildren(el('span','+'+r.summary.added+' / −'+r.summary.deleted+' text lines','badge'));
+ if(r.base)$('metrics').append(el('span',r.summary.previous_paths+' → '+r.summary.current_paths+' review paths','badge'));
+ $('refs').replaceChildren(ref('Reviewed',r.reviewed),ref('Current',r.head));if(r.base)$('refs').append(ref('Fixed base',r.base));
+ $('context').textContent=clean(r.repo)+(r.demo?' · real historical commits, simulated review checkpoint':'')+(r.base?' · Grouped against a single fixed base.':' · No fixed base supplied; showing exact changes only.');
+ $('stack').replaceChildren();$('cards').replaceChildren();const total=Math.max(1,Object.values(r.counts).reduce((a,b)=>a+b,0));
+ for(const [key,n] of Object.entries(r.counts)){const seg=el('div');seg.dataset.group=key;seg.style.width=100*n/total+'%';if(n)$('stack').append(seg);const b=btn(undefined,()=>chooseFilter(key));b.className='card';b.dataset.group=key;b.append(el('strong',String(n)),el('span',groups[key][0]));$('cards').append(b)}
+ $('notice').hidden=!r.demo;$('source').textContent=r.demo?r.demo.source:'';$('license').textContent=r.demo?r.demo.license:'';
+ $('warnings').hidden=!r.warnings.length;$('warnings').textContent=r.warnings.join(' ');
+ buttons();paths()
+}
+function show(row){
+ selected=row?row.path:null;
+ $('evidence').textContent=row?clean(row.path):'No matching path';
+ $('explain').textContent=row?groups[row.group][1]:'Try changing the filter or search.';
+ $('details').replaceChildren();$('patch').replaceChildren();$('patch').hidden=true;$('patch-note').textContent='';
+ if(row){const r=reports[chosen];if(r.base){for(const [label,value] of [['Fixed base → reviewed',row.previous],['Fixed base → current',row.current]]){const d=el('div',undefined,'detail');d.append(el('strong',label),el('span',stats(value),'muted'));$('details').append(d)}}const d=el('div',undefined,'detail');d.append(el('strong','Reviewed → current'),el('span',stats(row.since_review),'muted'));$('details').append(d);
+ if(row.patch){$('patch').hidden=!row.patch.text;for(const line of row.patch.text.split('\n')){const cls=line.startsWith('+++')||line.startsWith('---')?'':line.startsWith('+')?'plus':line.startsWith('-')?'minus':line.startsWith('@@')?'hunk':'';$('patch').append(el('div',line.replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g,c=>clean(c))||' ',cls))}$('patch-note').textContent=row.patch.truncated?'Preview clipped. Inspect the full diff with Git.':'Source patch from the exact review snapshot comparison.'}
+ else $('patch-note').textContent=row.since_review?'Not embedded. Use --with-patch for local source previews.':'No committed patch since review.'}
+ for(const [p,b] of rendered)b.setAttribute('aria-pressed',String(p===selected))
+}
+function paths(){
+ const r=reports[chosen],q=$('search').value.toLowerCase();
+ const hits=r.files.filter(p=>(filter==='all'||(filter==='changed-only'?p.since_review:p.group===filter))&&p.path.toLowerCase().includes(q));
+ page=Math.min(page,Math.max(0,Math.ceil(hits.length/cap)-1));const start=page*cap;const visible=hits.slice(start,start+cap);
+ $('rows').replaceChildren();rendered=[];
+ for(const p of visible){const b=btn(undefined,()=>show(p));b.className='row';b.dataset.group=p.group;const left=el('div');left.append(el('div',clean(p.path),'path'),el('span',groups[p.group][0],'group'));const diff=p.since_review; b.append(left,el('span',diff?(diff.added===null?'binary':'+'+diff.added+' / −'+diff.deleted):'—','counts'));$('rows').append(b);rendered.push([p.path,b])}
+ $('page').textContent=hits.length?(start+1)+'–'+Math.min(start+cap,hits.length)+' of '+hits.length:'No matching paths';
+ $('prev').disabled=page===0;$('next').disabled=start+cap>=hits.length;
+ show(visible.find(p=>p.path===selected)||visible[0]||null)
+}
+$('search').addEventListener('input',()=>{page=0;selected=null;paths()});
+$('all').addEventListener('click',()=>chooseFilter('all'));$('changed-only').addEventListener('click',()=>chooseFilter('changed-only'));
+function turnPage(step,event){page+=step;paths();if(event.detail===0&&rendered.length)rendered[0][1].focus()}
+$('prev').addEventListener('click',e=>turnPage(-1,e));$('next').addEventListener('click',e=>turnPage(1,e));
+const root=document.documentElement;
+try{root.dataset.theme=localStorage.getItem('branchweft-review-theme')||'dark'}catch{root.dataset.theme='dark'}
+$('theme').addEventListener('click',()=>{root.dataset.theme=root.dataset.theme==='light'?'dark':'light';try{localStorage.setItem('branchweft-review-theme',root.dataset.theme)}catch{}});
+draw();
+</script>
+</html>

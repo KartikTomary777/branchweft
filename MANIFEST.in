@@ -1,1 +1,3 @@
 include docs/index.html
+include docs/preflight.html
+include docs/review.html

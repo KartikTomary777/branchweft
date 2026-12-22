@@ -5,11 +5,45 @@
   <a href="#30-second-quickstart"><img alt="Python 3.10 or newer; Git required" src="https://img.shields.io/badge/Python-3.10%2B-4e527d"></a>
   <a href="https://pypi.org/project/branchweft/"><img alt="PyPI release version" src="https://img.shields.io/pypi/v/branchweft?color=6657c5"></a>
   <a href="pyproject.toml"><img alt="Zero Python runtime dependencies" src="https://img.shields.io/badge/Python_runtime_deps-0-1a7970"></a>
-  <p><strong>Know what you’re committing.</strong></p>
-  <a href="https://metraflaxtech-png.github.io/branchweft/preflight.html"><img src="assets/preflight-hero.png" alt="Branchweft Preflight shows Flask’s staged README alongside later, unstaged edits." width="1200"></a>
-  <p><a href="https://metraflaxtech-png.github.io/branchweft/preflight.html"><strong>Try the Live Interactive Demo</strong></a></p>
-  <p><code>pip install 'branchweft>=0.2.0'</code></p>
+  <p><strong>Review only what changed.</strong></p>
+  <a href="https://metraflaxtech-png.github.io/branchweft/review.html"><img src="assets/review-hero.png" alt="Branchweft Review Delta compares two Click commits, showing 28 changed paths and 60 unchanged since review." width="1200"></a>
+  <p><a href="https://metraflaxtech-png.github.io/branchweft/review.html"><strong>Try the Live Interactive Demo</strong></a></p>
+  <p><code>pip install 'branchweft>=0.3.0'</code></p>
 </div>
+
+**Reviewed a PR, then the author pushed more commits?** Give Branchweft the commit you last reviewed. It compares that exact snapshot to the current one, even if the branch was rebased.
+
+```sh
+branchweft --reviewed <last-reviewed-sha> --open
+branchweft --reviewed <last-reviewed-sha> --base <fixed-pr-base-sha> --with-patch --open
+```
+
+The second command groups paths that are new to review, changed again, dropped from the base-to-head diff, or identical to the reviewed snapshot. Both review rounds use the same **exact** base, not a newly calculated merge base. Use the original PR base commit you compared against. Without a base, you get only the exact changed paths.
+
+In [Click's historical release range](docs/review-sources.json), a simulated review checkpoint had 74 paths changed against the fixed base. At the end of the range, 28 paths changed since that checkpoint, and 60 were still identical to the reviewed snapshot. [Explore the actual report](https://metraflaxtech-png.github.io/branchweft/review.html), then switch to Flask to see paths restored to the base.
+
+| Group | Meaning |
+| --- | --- |
+| New to review | A path was not in the original base diff, but is now. |
+| Re-review | The path is in both review rounds and its committed state changed. |
+| No longer in diff | The previously changed path now matches the fixed base. |
+| Same as reviewed | The path's committed state is identical to what you reviewed. |
+
+The numbers are paths, not commits or approval decisions. Renames intentionally appear as a removed and added path. Base drift is not hidden: a non-ancestor base produces a warning. A rewritten branch is compared directly; no commit pairing is guessed. Git may need you to fetch the old reviewed commit first. Branchweft never fetches or writes the Git index.
+
+Source patches are **opt-in** with `--with-patch`. The report shows bounded inline previews (+/− lines); oversized patches are marked truncated. Use Git for the full diff, and check exported HTML or JSON before sharing source. Plain reports include paths, refs and counts but not source text.
+
+| Review sample (real commits, simulated checkpoint) | Changed since review | Same as reviewed | Median |
+| --- | ---: | ---: | ---: |
+| Click | 28 | 60 | 100 ms |
+| Flask | 44 | 5 | 87 ms |
+| Rich | 2 | 8 | 39 ms |
+
+Five warm runs including analysis and writing HTML with patch previews, excluding clone/startup. [Pinned revisions](docs/review-sources.json) · [raw timings](docs/review-benchmarks.json) · [rebuild](scripts/build_review_demo.py).
+
+## Preflight
+
+[<img src="assets/preflight-hero.png" alt="Branchweft Preflight worktree overview" width="800">](https://metraflaxtech-png.github.io/branchweft/preflight.html)
 
 **Staged a file, then edited it again?** Run `branchweft --preflight`. One screen shows untracked paths, unstaged edits, the staged snapshot, and committed paths ahead of your local upstream. Choose **Edited again** to spot staged files with later edits.
 
@@ -38,14 +72,15 @@ A diff tells you where a branch ended. Branchweft also shows how it got there: w
 You need Python 3.10+ and Git. No config, network calls, or Python runtime dependencies.
 
 ```sh
-pip install 'branchweft>=0.2.0'
+pip install 'branchweft>=0.3.0'
 cd your-repo
+branchweft --reviewed HEAD~1 # terminal + branchweft-review.html
 branchweft --preflight     # terminal + branchweft-preflight.html
 branchweft                 # terminal + branchweft.html
 branchweft --open          # also open the report locally
 ```
 
-Prefer a direct download? Install the [v0.2.0 wheel from GitHub Releases](https://github.com/metraflaxtech-png/branchweft/releases/download/v0.2.0/branchweft-0.2.0-py3-none-any.whl).
+Prefer a direct download? Install the [v0.3.0 wheel from GitHub Releases](https://github.com/metraflaxtech-png/branchweft/releases/download/v0.3.0/branchweft-0.3.0-py3-none-any.whl).
 
 Get just the preflight summary with `branchweft --preflight --no-html`, or a structured snapshot with `branchweft --preflight --json` (see the [Preflight JSON format](docs/preflight-json.md)). **Ahead** uses the shared base of HEAD and the local upstream. It is not what a remote currently knows or a dry-run push. Renames are shown by their two paths; dirty files inside submodules are not scanned. If Git hits the deadline or scan cap, the command fails explicitly rather than claiming the worktree is clean.
 
@@ -56,6 +91,8 @@ branchweft --base origin/main --head HEAD --html review.html
 branchweft --base origin/main --json > review.json
 branchweft --no-html
 ```
+
+Review Delta also supports `--json` and `--no-html`; the default report is `branchweft-review.html`.
 
 With `--json`, stdout contains only versioned JSON. In the example above, the shell creates `review.json` via `>`.
 

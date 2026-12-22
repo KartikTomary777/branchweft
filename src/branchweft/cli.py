@@ -15,6 +15,7 @@ from importlib.resources import files
 from . import __version__
 from .engine import AnalysisError, analyze
 from .preflight import preflight, terminal as preflight_summary
+from .review import review_delta, terminal as review_summary
 
 REPORT_MARK = "<!--BRANCHWEFT_REPORT_V1-->"
 DATA_MARK = "<!--BRANCHWEFT_DATA-->"
@@ -22,7 +23,8 @@ DATA_MARK = "<!--BRANCHWEFT_DATA-->"
 
 def render_report(reports: list[dict]) -> str:
     """Render an offline report without treating Git-controlled strings as markup."""
-    template_name = "preflight.html" if reports and reports[0].get("kind") == "preflight" else "report.html"
+    kind = reports[0].get("kind") if reports else None
+    template_name = {"preflight": "preflight.html", "review_delta": "review.html"}.get(kind, "report.html")
     template = files("branchweft").joinpath(template_name).read_text(encoding="utf-8")
     if template.count(DATA_MARK) != 1:
         raise ValueError("report template is missing its data slot")
@@ -132,8 +134,11 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("repo", nargs="?", default=".", help="path to a local Git repository")
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
-    parser.add_argument("--preflight", action="store_true", help="compare untracked, unstaged, staged and ahead paths")
-    parser.add_argument("--base", help="explicit Git base ref")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--preflight", action="store_true", help="compare untracked, unstaged, staged and ahead paths")
+    mode.add_argument("--reviewed", metavar="REF", help="compare the exact last-reviewed commit with --head; optional --base groups review paths")
+    parser.add_argument("--with-patch", action="store_true", help="include bounded source patch previews in a review-delta report")
+    parser.add_argument("--base", help="explicit base ref (exact snapshot in review-delta mode)")
     parser.add_argument("--head", default="HEAD", help="head ref (default: HEAD)")
     parser.add_argument("--max-commits", type=_bounded_int, default=120, metavar="N", help="history window, 1–500")
     parser.add_argument("--timeout", type=_timeout, default=4.0, metavar="SECONDS", help="analysis deadline")
@@ -151,12 +156,20 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--no-html cannot be combined with --html or --open")
     if args.preflight and (args.base or args.head != "HEAD" or args.max_commits != 120):
         parser.error("--preflight uses the current worktree and cannot take a history range")
-    default_output = Path("branchweft-preflight.html" if args.preflight else "branchweft.html")
+    if args.with_patch and args.reviewed is None:
+        parser.error("--with-patch requires --reviewed")
+    if args.reviewed is not None and args.max_commits != 120:
+        parser.error("--reviewed compares exact snapshots, not a history window")
+    default_output = Path("branchweft-preflight.html" if args.preflight else
+                          "branchweft-review.html" if args.reviewed is not None else "branchweft.html")
     output = None if args.no_html or (args.json and not (args.html or args.open)) else args.html or default_output
     try:
-        report = preflight(args.repo, timeout=args.timeout) if args.preflight else analyze(
-            args.repo, base=args.base, head=args.head, max_commits=args.max_commits, timeout=args.timeout,
-        )
+        if args.preflight:
+            report = preflight(args.repo, timeout=args.timeout)
+        elif args.reviewed is not None:
+            report = review_delta(args.repo, reviewed=args.reviewed, head=args.head, base=args.base, timeout=args.timeout, with_patch=args.with_patch)
+        else:
+            report = analyze(args.repo, base=args.base, head=args.head, max_commits=args.max_commits, timeout=args.timeout)
         if output is not None:
             write_report(output, [report], force=args.force)
     except (AnalysisError, OSError, ValueError) as exc:
@@ -169,7 +182,12 @@ def main(argv: list[str] | None = None) -> int:
             args.color == "auto" and sys.stdout.isatty()
             and "NO_COLOR" not in os.environ and os.environ.get("TERM") != "dumb"
         )
-        text = preflight_summary(report, color=color, limit=args.top, plain=plain) if args.preflight else summary(report, color=color, limit=args.top)
+        if args.preflight:
+            text = preflight_summary(report, color=color, limit=args.top, plain=plain)
+        elif args.reviewed is not None:
+            text = review_summary(report, color=color, limit=args.top, plain=plain)
+        else:
+            text = summary(report, color=color, limit=args.top)
         emit(text, sys.stdout)
         if output is not None:
             emit(f"\nReport: {plain(output.resolve())}", sys.stdout)

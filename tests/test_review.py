@@ -1,0 +1,185 @@
+import contextlib
+import io
+import json
+import os
+import re
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+import unittest
+
+from branchweft.cli import main, render_report
+from branchweft.engine import AnalysisError
+from branchweft.review import PATCH_LIMIT, review_delta
+
+
+@unittest.skipUnless(shutil.which("git"), "requires Git")
+class ReviewTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.repo = Path(self.temp.name)
+        self.git("init", "-q", "--initial-branch=main")
+        self.git("config", "user.name", "Local Test")
+        self.git("config", "user.email", "local@example.test")
+        self.git("config", "commit.gpgsign", "false")
+        self.git("config", "core.autocrlf", "false")
+
+    def git(self, *args):
+        return subprocess.run(["git", "-C", str(self.repo), *args], check=True,
+                              capture_output=True).stdout.strip().decode()
+
+    def write(self, path, content):
+        p = self.repo / path
+        p.parent.mkdir(parents=True, exist_ok=True)
+        if isinstance(content, bytes):
+            p.write_bytes(content)
+        else:
+            p.write_text(content, encoding="utf-8", newline="\n")
+
+    def commit(self, msg):
+        self.git("add", "-A")
+        self.git("commit", "-q", "--allow-empty", "-m", msg)
+        return self.git("rev-parse", "HEAD")
+
+    def test_groups_exclude_dirty_worktree_and_count_exact_diff(self):
+        for path in ["new", "revised", "dropped", "unchanged"]:
+            self.write(path, "base\n")
+        base = self.commit("base")
+        for path in ["revised", "dropped", "unchanged"]:
+            self.write(path, "reviewed\n")
+        reviewed = self.commit("review round")
+        self.write("new", "new\n")
+        self.write("revised", "final\n")
+        self.write("dropped", "base\n")
+        head = self.commit("second round")
+        self.write("unchanged", "dirty\n")
+        self.git("add", "unchanged")
+        self.write("untracked", "untracked\n")
+        status = self.git("status", "--porcelain")
+        r = review_delta(self.repo, reviewed=reviewed, head=head, base=base)
+        self.assertEqual(r["counts"], dict.fromkeys(("new", "revised", "dropped", "unchanged"), 1))
+        self.assertEqual(r["summary"], {"changed": 3, "previous_paths": 3, "current_paths": 3,
+                                         "added": 3, "deleted": 3})
+        rows = {row["path"]: row for row in r["files"]}
+        self.assertIsNone(rows["dropped"]["current"])
+        self.assertIsNone(rows["unchanged"]["since_review"])
+        self.assertIsNone(rows["new"]["previous"])
+        self.assertTrue(all(row["patch"] is None for row in r["files"]))
+        self.assertEqual(self.git("status", "--porcelain"), status)
+        self.assertEqual(r["base"]["sha"], base)
+        self.assertEqual(r["reviewed"]["sha"], reviewed)
+
+    def test_exact_divergent_review_snapshot_is_not_replaced_with_merge_base(self):
+        self.write("same", "baseline\n")
+        base = self.commit("base")
+        self.git("checkout", "-qb", "old-review")
+        self.write("old-only", "old\n")
+        self.write("same", "reviewed\n")
+        reviewed = self.commit("old round")
+        self.git("checkout", "-qb", "new-round", base)
+        self.write("same", "reviewed\n")
+        self.write("new-only", "new\n")
+        head = self.commit("rewritten round")
+        r = review_delta(self.repo, reviewed=reviewed, head=head, base=base)
+        self.assertEqual(r["counts"], {"new": 1, "revised": 0, "dropped": 1, "unchanged": 1})
+        self.assertEqual(r["summary"]["changed"], 2)
+        self.assertTrue(any("not an ancestor" in w for w in r["warnings"]))
+        no_base = review_delta(self.repo, reviewed=reviewed, head=head)
+        self.assertEqual(no_base["counts"], {"changed": 2})
+        self.assertEqual({row["path"] for row in no_base["files"]}, {"old-only", "new-only"})
+
+    def test_rename_split_and_binary_and_patch_pairing(self):
+        self.write("first", "same\n")
+        self.write("bin", b"\x00abc")
+        base = self.commit("review")
+        self.git("mv", "first", "second")
+        self.write("bin", b"\x00xyz")
+        self.write("empty", "")
+        self.write("text", "diff --git fake\n<script></script> & text\n")
+        self.commit("update")
+        r = review_delta(self.repo, reviewed=base, with_patch=True)
+        rows = {row["path"]: row for row in r["files"]}
+        self.assertEqual(set(rows), {"first", "second", "bin", "empty", "text"})
+        self.assertEqual(rows["first"]["since_review"]["status"], "deleted")
+        self.assertEqual(rows["second"]["since_review"]["status"], "added")
+        self.assertIsNone(rows["bin"]["since_review"]["added"])
+        self.assertIn("Binary files", rows["bin"]["patch"]["text"])
+        self.assertIn("+diff --git fake", rows["text"]["patch"]["text"])
+        self.assertIn("diff --git a/empty b/empty", rows["empty"]["patch"]["text"])
+        html = render_report([r])
+        self.assertNotIn("<script></script> & text", html)
+        self.assertIn(r"\u003cscript\u003e\u003c/script\u003e \u0026 text", html)
+
+    @unittest.skipIf(os.name == "nt", "control characters in names unsupported")
+    def test_weird_paths_remain_distinct_with_patches(self):
+        start = self.commit("start")
+        paths = ["tabs\there", "snow\n雪", "--flag", ":thing", "space name"]
+        for i, path in enumerate(paths):
+            self.write(path, f"marker-{i}\n")
+        self.commit("paths")
+        rows = {r["path"]: r for r in review_delta(self.repo, reviewed=start, with_patch=True)["files"]}
+        for i, path in enumerate(paths):
+            self.assertIn(f"+marker-{i}", rows[path]["patch"]["text"])
+
+    def test_patch_limit_and_no_change(self):
+        base = self.commit("base")
+        self.write("big", "hello\n" * 6000)
+        head = self.commit("big")
+        r = review_delta(self.repo, reviewed=base, with_patch=True)
+        self.assertTrue(r["files"][0]["patch"]["truncated"])
+        self.assertLessEqual(len(r["files"][0]["patch"]["text"].encode()), PATCH_LIMIT)
+        self.assertTrue(any("truncated" in note for note in r["warnings"]))
+        empty = review_delta(self.repo, reviewed=head, base=base, with_patch=True)
+        self.assertEqual(empty["counts"]["unchanged"], 1)
+        self.assertEqual(empty["summary"]["changed"], 0)
+
+    def test_fixed_base_is_not_replaced_and_bare_repo_works(self):
+        base = self.commit("base")
+        self.write("one", "reviewed\n")
+        reviewed = self.commit("review")
+        self.write("two", "current\n")
+        head = self.commit("current")
+        report = review_delta(self.repo, reviewed=reviewed, head=head, base=head)
+        self.assertEqual(report["base"]["sha"], head)
+        self.assertTrue(any("fixed base" in w for w in report["warnings"]))
+        with tempfile.TemporaryDirectory() as dest:
+            self.git("clone", "-q", "--bare", ".", dest)
+            bare = review_delta(dest, reviewed=reviewed, head=head, base=base)
+            direct = review_delta(self.repo, reviewed=reviewed, head=head, base=base)
+            self.assertEqual(bare["files"], direct["files"])
+            self.assertEqual(bare["summary"], direct["summary"])
+
+    def test_checked_in_demo_matches_template_and_sources(self):
+        root = Path(__file__).resolve().parents[1]
+        html = (root / "docs/review.html").read_text(encoding="utf-8")
+        match = re.search(r'<script type="application/json" id="data">(.*?)</script>', html, re.S)
+        self.assertIsNotNone(match)
+        reports = json.loads(match.group(1))["reports"]
+        self.assertEqual([r["repo"] for r in reports], ["Click", "Flask", "Rich"])
+        self.assertTrue(all(r["includes_patches"] and r["demo"]["license"] for r in reports))
+        self.assertEqual(render_report(reports).replace("\r\n", "\n"), html.replace("\r\n", "\n"))
+
+    def test_missing_refs_and_cli_json_export(self):
+        base = self.commit("base")
+        with self.assertRaisesRegex(AnalysisError, "reviewed revision"):
+            review_delta(self.repo, reviewed="--help")
+        with self.assertRaisesRegex(AnalysisError, "base revision"):
+            review_delta(self.repo, reviewed=base, base="does-not-exist")
+        self.write("x", "new\n")
+        self.commit("change")
+        out = self.repo / "report.html"
+        stdout = io.StringIO()
+        with contextlib.redirect_stdout(stdout):
+            self.assertEqual(main([str(self.repo), "--reviewed", base, "--json", "--html", str(out)]), 0)
+        self.assertEqual(json.loads(stdout.getvalue())["kind"], "review_delta")
+        self.assertIn("Review only what changed.", out.read_text(encoding="utf-8"))
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            main([str(self.repo), "--with-patch"])
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            main([str(self.repo), "--reviewed", base, "--preflight"])
+
+
+if __name__ == "__main__":
+    unittest.main()
