@@ -1,0 +1,96 @@
+{
+  "method": "Warm local Git snapshots, analysis and writing HTML including bounded patch previews; excludes cloning and startup.",
+  "python": "3.12.16",
+  "git": "git version 2.56.1",
+  "platform": "Linux x86_64",
+  "repos": [
+    {
+      "name": "Click",
+      "base": "fd183b2ced1cb5857784fe7fb22f4982f671f098",
+      "reviewed": "35e6a78646c58a8cc1ba3cda603a6bd4fb87f9d5",
+      "head": "1d038f270701498433cb432f54db89f95f07a845",
+      "counts": {
+        "new": 14,
+        "revised": 14,
+        "dropped": 0,
+        "unchanged": 60
+      },
+      "summary": {
+        "changed": 28,
+        "previous_paths": 74,
+        "current_paths": 88,
+        "added": 1701,
+        "deleted": 907
+      },
+      "samples_ms": [
+        116,
+        100,
+        88,
+        98,
+        102
+      ],
+      "median_ms": 100,
+      "warnings": [
+        "Patch previews are truncated at per-file or report byte limits; use Git for the full patch."
+      ]
+    },
+    {
+      "name": "Flask",
+      "base": "7fff56f5172c48b6f3aedf17ee14ef5c2533dfd1",
+      "reviewed": "a7b67c99f922f26b1071a90994e14261dc0a6df2",
+      "head": "22d924701a6ae2e4cd01e9a15bbaf3946094af65",
+      "counts": {
+        "new": 26,
+        "revised": 16,
+        "dropped": 2,
+        "unchanged": 5
+      },
+      "summary": {
+        "changed": 44,
+        "previous_paths": 23,
+        "current_paths": 47,
+        "added": 1972,
+        "deleted": 1043
+      },
+      "samples_ms": [
+        83,
+        116,
+        87,
+        82,
+        109
+      ],
+      "median_ms": 87,
+      "warnings": [
+        "Patch previews are truncated at per-file or report byte limits; use Git for the full patch."
+      ]
+    },
+    {
+      "name": "Rich",
+      "base": "2dca1b70359dac61e1bbfb6f14ebe19a5ab79c3d",
+      "reviewed": "cd5074f87804aac2f6e5c6143e1cac5e3a0bddc5",
+      "head": "494f83c923ca54ecc943bf5e60c0004e65fbb54e",
+      "counts": {
+        "new": 1,
+        "revised": 1,
+        "dropped": 0,
+        "unchanged": 8
+      },
+      "summary": {
+        "changed": 2,
+        "previous_paths": 9,
+        "current_paths": 10,
+        "added": 3,
+        "deleted": 2
+      },
+      "samples_ms": [
+        37,
+        48,
+        38,
+        41,
+        39
+      ],
+      "median_ms": 39,
+      "warnings": []
+    }
+  ]
+}

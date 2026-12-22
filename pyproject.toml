@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "branchweft"
-version = "0.2.0"
-description = "See the work a Git branch did, not just the diff it left behind."
+version = "0.3.0"
+description = "See what changed since review, before a commit, and across Git branch history."
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"
@@ -33,4 +33,4 @@ branchweft = "branchweft.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-branchweft = ["report.html", "preflight.html"]
+branchweft = ["report.html", "preflight.html", "review.html"]
